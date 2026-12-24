@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Boot Screen Dashboard</title>
+<meta name="claude:search" content="Dashboard web pemilik rental laptop untuk mengatur billing jarak jauh: daftar perangkat online atau offline, akun penyewa, masa sewa, kunci sekarang, kirim pesan, dan riwayat login. Memakai Supabase. Tersedia mode demo.">
+<style>
+:root{--bg:#0b0b14;--panel:#14142a;--panel2:#1a1a33;--line:rgba(255,255,255,.12);--fg:#f4f4fb;--mut:#9a9ab4;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--a1:#ff7a2e;--a2:#ff2e63;--a3:#9b3bff}
+:root[data-theme="dark"]{--bg:#0b0b14}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0b14}}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--fg);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;font-size:15px}
+body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+button,input,select{font:inherit;color:inherit}
+.grad{background:linear-gradient(110deg,var(--a1),var(--a2) 46%,var(--a3))}
+.btn{border:0;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer;color:#fff;background:linear-gradient(110deg,var(--a1),var(--a2) 46%,var(--a3));transition:filter .15s,transform .08s}
+.btn:hover{filter:brightness(1.12)}.btn:active{transform:scale(.98)}
+.btn.ghost{background:rgba(255,255,255,.07);border:1px solid var(--line)}
+.btn.danger{background:rgba(248,113,113,.16);border:1px solid rgba(248,113,113,.45);color:#ffb4b4}
+.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input,select{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none;width:100%}
+input:focus,select:focus{border-color:var(--a2);box-shadow:0 0 0 3px rgba(255,46,99,.22)}
+label{display:block;color:var(--mut);font-size:13px;margin:12px 0 6px}
+.center{min-height:100%;display:grid;place-items:center;padding:24px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px;width:min(440px,100%)}
+.card h1{font-size:24px;margin-bottom:4px}
+.mut{color:var(--mut)}
+.layout{display:grid;grid-template-columns:300px 1fr;height:100vh;height:100dvh}
+.side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.brand{padding:22px 20px 14px;font-size:20px;font-weight:800;letter-spacing:.2px}
+.brand span{background:linear-gradient(110deg,var(--a1),var(--a2),var(--a3));-webkit-background-clip:text;background-clip:text;color:transparent}
+.devlist{flex:1;overflow:auto;padding:6px 12px;display:grid;gap:8px;align-content:start}
+.dev{border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;background:rgba(255,255,255,.03)}
+.dev:hover{background:rgba(255,255,255,.07)}
+.dev.sel{border-color:var(--a2);background:rgba(255,46,99,.12)}
+.dev b{display:block;margin-bottom:3px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:var(--bad)}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.sidefoot{padding:14px 16px;border-top:1px solid var(--line);display:grid;gap:8px}
+.main{overflow:auto;padding:26px 30px 60px;min-width:0}
+.head{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.head h2{font-size:26px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--mut)}
+.chip b{color:var(--fg);font-weight:600}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:18px 0}
+.tab{background:none;border:0;padding:10px 16px;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent;font-weight:600}
+.tab.on{color:var(--fg);border-bottom-color:var(--a2)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.grid3{display:grid;grid-template-columns:1.1fr 1.4fr 1fr auto;gap:12px;align-items:end}
+.tablewrap{overflow-x:auto;margin-top:14px;border:1px solid var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mut);font-size:13px;font-weight:600;background:rgba(255,255,255,.03)}
+tr:last-child td{border-bottom:0}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.tag.ok{background:rgba(52,211,153,.16);color:var(--ok)}.tag.bad{background:rgba(248,113,113,.16);color:var(--bad)}.tag.inf{background:rgba(155,59,255,.2);color:#c9a6ff}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.empty{padding:26px;text-align:center;color:var(--mut)}
+.modalbg{position:fixed;inset:0;background:rgba(0,0,0,.65);display:grid;place-items:center;padding:20px;z-index:50}
+.modal{background:var(--panel2);border:1px solid var(--line);border-radius:18px;padding:24px;width:min(520px,100%);max-height:90vh;overflow:auto}
+.modal h3{font-size:20px;margin-bottom:6px}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+textarea{width:100%;min-height:88px;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:inherit;font:inherit;outline:none;resize:vertical}
+.code{word-break:break-all;background:rgba(0,0,0,.35);border:1px dashed var(--line);border-radius:10px;padding:12px;font-family:Consolas,monospace;font-size:12.5px;max-height:130px;overflow:auto}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#22223d;border:1px solid var(--line);padding:11px 18px;border-radius:12px;z-index:90;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.banner{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.4);color:#ffe08a;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.mobtop{display:none}
+@media (max-width:860px){
+ .layout{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto;min-height:100vh}
+ .side{border-right:0;border-bottom:1px solid var(--line);max-height:46vh}
+ .main{padding:18px 16px 60px;overflow:visible}
+ .grid3{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="layer"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ====================== utilitas ====================== */
+var $ = function(s, r){ return (r||document).querySelector(s); };
+var esc = function(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); };
+var store = {
+  get:function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set:function(k,v){ try{ localStorage.setItem(k,v); }catch(e){} },
+  del:function(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+function pad(n){ return (n<10?"0":"")+n; }
+function fmt(d){ d=new Date(d); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+" "+pad(d.getHours())+":"+pad(d.getMinutes()); }
+function localInput(d){ d=new Date(d); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes()); }
+function ago(t){
+  if(!t) return "belum pernah";
+  var s=Math.max(0,(Date.now()-new Date(t).getTime())/1000);
+  if(s<90) return "baru saja";
+  if(s<3600) return Math.floor(s/60)+" menit lalu";
+  if(s<86400) return Math.floor(s/3600)+" jam lalu";
+  return Math.floor(s/86400)+" hari lalu";
+}
+function remain(ms){
+  if(ms<=0) return "0 menit";
+  var m=Math.floor(ms/60000), d=Math.floor(m/1440), h=Math.floor((m%1440)/60), mm=m%60;
+  if(d>0) return d+" hari "+h+" jam";
+  if(h>0) return h+" jam "+mm+" menit";
+  return Math.max(1,mm)+" menit";
+}
+function hex(buf){ return Array.prototype.map.call(new Uint8Array(buf),function(b){return ("0"+b.toString(16)).slice(-2);}).join(""); }
+function unhex(h){ var a=new Uint8Array(h.length/2); for(var i=0;i<a.length;i++) a[i]=parseInt(h.substr(i*2,2),16); return a; }
+function needCrypto(){ if(!window.crypto||!crypto.subtle) throw new Error("Browser ini tidak mendukung WebCrypto. Buka lewat Chrome atau Edge."); }
+async function pbkdf2Hex(pw,saltHex){
+  needCrypto();
+  var key=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);
+  var bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:unhex(saltHex),iterations:100000},key,256);
+  return hex(bits);
+}
+async function sha256Hex(s){ needCrypto(); return hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))); }
+function randHex(n){ var a=new Uint8Array(n); crypto.getRandomValues(a); return hex(a); }
+function toast(msg){
+  var t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t);
+  setTimeout(function(){ t.remove(); },3200);
+}
+function closeModal(){ $("#layer").innerHTML=""; }
+function modal(html){
+  $("#layer").innerHTML='<div class="modalbg"><div class="modal">'+html+'</div></div>';
+  return $("#layer .modal");
+}
+function ask(title,text,okLabel,danger){
+  return new Promise(function(res){
+    var m=modal('<h3>'+esc(title)+'</h3><p class="mut" style="margin-top:6px">'+esc(text)+'</p><div class="row"><button class="btn ghost" id="mNo">Batal</button><button class="btn '+(danger?"danger":"")+'" id="mYes">'+esc(okLabel||"Ya")+'</button></div>');
+    $("#mNo",m).onclick=function(){ closeModal(); res(false); };
+    $("#mYes",m).onclick=function(){ closeModal(); res(true); };
+  });
+}
+
+/* ====================== status aplikasi ====================== */
+var S = { cfg:null, auth:null, demo:false, devices:[], sel:null, tab:"akun", accounts:[], events:[], timer:null };
+
+/* ====================== lapisan data: Supabase ====================== */
+var sb = {
+  url:function(){ return S.cfg.url.replace(/\/+$/,""); },
+  headers:function(extra){
+    var h={"apikey":S.cfg.key,"Content-Type":"application/json"};
+    var bearer = S.auth ? S.auth.access : (S.cfg.key.indexOf("eyJ")===0 ? S.cfg.key : null);
+    if(bearer) h["Authorization"]="Bearer "+bearer;
+    for(var k in (extra||{})) h[k]=extra[k];
+    return h;
+  },
+  refresh:async function(){
+    if(!S.auth||!S.auth.refresh) return false;
+    var r=await fetch(sb.url()+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"apikey":S.cfg.key,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:S.auth.refresh})});
+    if(!r.ok) return false;
+    var j=await r.json(); S.auth={access:j.access_token,refresh:j.refresh_token,email:(j.user&&j.user.email)||S.auth.email};
+    store.set("bs_auth",JSON.stringify(S.auth)); return true;
+  },
+  rest:async function(path,opt,retry){
+    opt=opt||{};
+    var r=await fetch(sb.url()+"/rest/v1/"+path,{method:opt.method||"GET",headers:sb.headers(opt.headers),body:opt.body?JSON.stringify(opt.body):undefined});
+    if((r.status===401||(r.status===400)) && !retry && await sb.refresh()) return sb.rest(path,opt,true);
+    if(!r.ok){ var t=await r.text(); throw new Error("Server menolak ("+r.status+"): "+t.slice(0,160)); }
+    var tx=await r.text(); return tx?JSON.parse(tx):null;
+  },
+  login:async function(email,pw){
+    var r=await fetch(sb.url()+"/auth/v1/token?grant_type=password",{method:"POST",headers:{"apikey":S.cfg.key,"Content-Type":"application/json"},body:JSON.stringify({email:email,password:pw})});
+    var j=await r.json();
+    if(!r.ok) throw new Error(j.error_description||j.msg||"Login gagal");
+    S.auth={access:j.access_token,refresh:j.refresh_token,email:email};
+    store.set("bs_auth",JSON.stringify(S.auth));
+  }
+};
+
+var apiSupa = {
+  listDevices:function(){ return sb.rest("devices?select=id,name,created_at,last_seen,status&order=created_at.asc"); },
+  createDevice:async function(name){
+    var secret=randHex(32), h=await sha256Hex(secret);
+    var rows=await sb.rest("devices",{method:"POST",headers:{"Prefer":"return=representation"},body:{name:name,secret_hash:h}});
+    return {device:rows[0],secret:secret};
+  },
+  deleteDevice:function(id){ return sb.rest("devices?id=eq."+id,{method:"DELETE"}); },
+  listAccounts:function(id){ return sb.rest("device_accounts?device_id=eq."+id+"&select=tenant,start_at,end_at&order=tenant.asc"); },
+  saveAccount:async function(devId,tenant,pw,endIso){
+    var exists=(await sb.rest("device_accounts?device_id=eq."+devId+"&tenant=eq."+encodeURIComponent(tenant)+"&select=tenant")).length>0;
+    var body={end_at:endIso};
+    if(pw){ var salt=randHex(16); body.scheme="pbkdf2"; body.salt=salt; body.hash=await pbkdf2Hex(pw,salt); }
+    if(exists) return sb.rest("device_accounts?device_id=eq."+devId+"&tenant=eq."+encodeURIComponent(tenant),{method:"PATCH",body:body});
+    if(!pw) throw new Error("Password wajib diisi untuk akun baru.");
+    body.device_id=devId; body.tenant=tenant;
+    return sb.rest("device_accounts",{method:"POST",body:body});
+  },
+  deleteAccount:function(devId,tenant){ return sb.rest("device_accounts?device_id=eq."+devId+"&tenant=eq."+encodeURIComponent(tenant),{method:"DELETE"}); },
+  sendCommand:function(devId,type,payload){ return sb.rest("device_commands",{method:"POST",body:{device_id:devId,type:type,payload:payload||{}}}); },
+  listEvents:function(id){ return sb.rest("device_events?device_id=eq."+id+"&select=ts_local,event,tenant,detail,received_at&order=id.desc&limit=300"); }
+};
+
+/* ====================== lapisan data: mode demo ====================== */
+var demo = (function(){
+  var now=Date.now(), H=3600000, D=86400000;
+  var devices=[
+    {id:"d1",name:"Laptop-01 (Asus A14)",created_at:new Date(now-30*D).toISOString(),last_seen:new Date(now-20000).toISOString(),status:{tenant:"dwishanty",host:"RENTAL-01",ver:"5.0"}},
+    {id:"d2",name:"Laptop-02 (Lenovo E41)",created_at:new Date(now-20*D).toISOString(),last_seen:new Date(now-3*H).toISOString(),status:{tenant:"",host:"RENTAL-02",ver:"5.0"}},
+    {id:"d3",name:"Laptop-03 (HP 14s)",created_at:new Date(now-9*D).toISOString(),last_seen:new Date(now-45000).toISOString(),status:{tenant:"budi.s",host:"RENTAL-03",ver:"5.0"}}
+  ];
+  var accounts={
+    d1:[{tenant:"dwishanty",start_at:new Date(now-2*D).toISOString(),end_at:new Date(now+5*D+3*H).toISOString()},{tenant:"tamu01",start_at:new Date(now-9*D).toISOString(),end_at:new Date(now-2*H).toISOString()}],
+    d2:[{tenant:"rina",start_at:new Date(now-12*D).toISOString(),end_at:null}],
+    d3:[{tenant:"budi.s",start_at:new Date(now-1*D).toISOString(),end_at:new Date(now+50*60000).toISOString()}]
+  };
+  var events={
+    d1:[["login_ok","dwishanty","sisa 5 hari 3 jam",3*H],["kunci","","",3*H+60000],["login_gagal","dwishanty","",26*H],["login_ok","dwishanty","sisa 6 hari 2 jam",27*H],["ditolak_kedaluwarsa","tamu01","",30*H]],
+    d2:[["login_ok","rina","tanpa batas",5*H],["kunci","","",5*H+120000]],
+    d3:[["login_ok","budi.s","sisa 1 hari",22*H],["wifi","","hubungkan RentalWiFi",22*H+90000]]
+  };
+  function ev(id){ return (events[id]||[]).map(function(e){ var t=new Date(now-e[3]); return {ts_local:fmt(t)+":00",event:e[0],tenant:e[1],detail:e[2],received_at:t.toISOString()}; }); }
+  return {
+    listDevices:async function(){ return JSON.parse(JSON.stringify(devices)); },
+    createDevice:async function(name){ var d={id:"d"+(devices.length+1),name:name,created_at:new Date().toISOString(),last_seen:null,status:{}}; devices.push(d); accounts[d.id]=[]; events[d.id]=[]; return {device:d,secret:randHex(32)}; },
+    deleteDevice:async function(id){ devices=devices.filter(function(d){return d.id!==id;}); },
+    listAccounts:async function(id){ return JSON.parse(JSON.stringify(accounts[id]||[])); },
+    saveAccount:async function(id,tenant,pw,endIso){
+      var list=accounts[id]=accounts[id]||[], a=list.filter(function(x){return x.tenant===tenant;})[0];
+      if(!a){ if(!pw) throw new Error("Password wajib diisi untuk akun baru."); a={tenant:tenant,start_at:new Date().toISOString()}; list.push(a); }
+      a.end_at=endIso;
+    },
+    deleteAccount:async function(id,tenant){ accounts[id]=(accounts[id]||[]).filter(function(x){return x.tenant!==tenant;}); },
+    sendCommand:async function(){ },
+    listEvents:async function(id){ return ev(id); }
+  };
+})();
+
+function api(){ return S.demo ? demo : apiSupa; }
+
+/* ====================== layar: setup + login ====================== */
+function viewSetup(){
+  $("#app").innerHTML='<div class="center"><div class="card">'+
+    '<h1><span class="grad" style="-webkit-background-clip:text;background-clip:text;color:transparent">Boot Screen</span> Dashboard</h1>'+
+    '<p class="mut">Atur billing laptop sewaan dari mana saja.</p>'+
+    '<label>Project URL Supabase</label><input id="fUrl" placeholder="https://xxxx.supabase.co" autocomplete="off">'+
+    '<label>Publishable key (atau anon key)</label><input id="fKey" placeholder="sb_publishable_..." autocomplete="off">'+
+    '<div class="row" style="justify-content:space-between"><button class="btn ghost" id="bDemo">Coba mode demo</button><button class="btn" id="bSave">Lanjut</button></div>'+
+    '<p class="mut" style="margin-top:14px;font-size:13px">Cara mendapatkan URL dan kunci ada di PANDUAN.md. Jangan pakai kunci secret atau service_role.</p>'+
+    '</div></div>';
+  $("#bSave").onclick=function(){
+    var u=$("#fUrl").value.trim(), k=$("#fKey").value.trim();
+    if(!/^https:\/\/.+/.test(u)||k.length<20){ toast("Isi URL (https://...) dan kunci dengan benar."); return; }
+    S.cfg={url:u,key:k}; store.set("bs_cfg",JSON.stringify(S.cfg)); viewLogin();
+  };
+  $("#bDemo").onclick=function(){ S.demo=true; S.auth={email:"demo@contoh.com"}; startDash(); };
+}
+function viewLogin(){
+  $("#app").innerHTML='<div class="center"><div class="card">'+
+    '<h1>Masuk pemilik</h1><p class="mut">Gunakan email dan password pemilik dari Supabase.</p>'+
+    '<label>Email</label><input id="fEm" type="email" autocomplete="username">'+
+    '<label>Password</label><input id="fPw" type="password" autocomplete="current-password">'+
+    '<div class="row" style="justify-content:space-between"><button class="btn ghost" id="bBack">Ubah proyek</button><button class="btn" id="bLogin">Masuk</button></div>'+
+    '</div></div>';
+  var go=async function(){
+    try{ $("#bLogin").disabled=true; await sb.login($("#fEm").value.trim(),$("#fPw").value); startDash(); }
+    catch(e){ toast(e.message); $("#bLogin").disabled=false; }
+  };
+  $("#bLogin").onclick=go; $("#fPw").onkeydown=function(e){ if(e.key==="Enter") go(); };
+  $("#bBack").onclick=function(){ store.del("bs_cfg"); S.cfg=null; viewSetup(); };
+}
+
+/* ====================== dashboard ====================== */
+function isOnline(d){ return d.last_seen && (Date.now()-new Date(d.last_seen).getTime()) < 150000; }
+function selDev(){ return S.devices.filter(function(d){return d.id===S.sel;})[0]; }
+
+async function startDash(){
+  $("#app").innerHTML=
+   '<div class="layout"><aside class="side"><div class="brand"><span>Boot Screen</span> Dashboard</div>'+
+   '<div class="devlist" id="devlist"></div>'+
+   '<div class="sidefoot"><button class="btn" id="bAdd">+ Tambah perangkat</button>'+
+   '<div class="mut" style="font-size:13px">'+esc(S.auth&&S.auth.email||"")+(S.demo?" (mode demo)":"")+'</div>'+
+   '<button class="btn ghost sm" id="bOut">Keluar</button></div></aside>'+
+   '<main class="main" id="main"></main></div>';
+  $("#bAdd").onclick=addDevice;
+  $("#bOut").onclick=function(){ clearInterval(S.timer); store.del("bs_auth"); S.auth=null; S.demo=false; if(S.cfg) viewLogin(); else viewSetup(); };
+  await loadDevices(true);
+  clearInterval(S.timer);
+  S.timer=setInterval(function(){ loadDevices(false); },20000);
+}
+
+async function loadDevices(first){
+  try{ S.devices=await api().listDevices(); }
+  catch(e){ toast(e.message); if(first){ S.devices=[]; } }
+  if(!S.sel || !selDev()) S.sel = S.devices.length ? S.devices[0].id : null;
+  renderList();
+  if(first) await openDevice(S.sel); else renderHead();
+}
+function renderList(){
+  var el=$("#devlist"); if(!el) return;
+  if(!S.devices.length){ el.innerHTML='<div class="empty">Belum ada perangkat.<br>Klik "Tambah perangkat".</div>'; return; }
+  el.innerHTML=S.devices.map(function(d){
+    var on=isOnline(d), t=(d.status&&d.status.tenant)||"";
+    return '<div class="dev '+(d.id===S.sel?"sel":"")+'" data-id="'+esc(d.id)+'"><b>'+esc(d.name)+'</b>'+
+      '<span class="mut" style="font-size:13px"><span class="dot '+(on?"on":"")+'"></span>'+(on?"Online":"Offline")+' &middot; '+esc(on?(t?("dipakai "+t):"terkunci"):ago(d.last_seen))+'</span></div>';
+  }).join("");
+  Array.prototype.forEach.call(el.querySelectorAll(".dev"),function(n){ n.onclick=function(){ openDevice(n.getAttribute("data-id")); }; });
+}
+async function openDevice(id){
+  S.sel=id; renderList();
+  if(!id){ $("#main").innerHTML='<div class="empty" style="margin-top:80px"><h2 style="margin-bottom:8px">Selamat datang</h2>Tambahkan laptop pertama Anda lewat tombol di kiri.</div>'; return; }
+  $("#main").innerHTML='<div id="head"></div><div class="tabs"><button class="tab" data-t="akun">Akun Penyewa</button><button class="tab" data-t="riwayat">Riwayat</button></div><div id="tabbody"></div>';
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"),function(b){ b.onclick=function(){ S.tab=b.getAttribute("data-t"); showTab(); }; });
+  renderHead(); await showTab();
+}
+function renderHead(){
+  var d=selDev(), h=$("#head"); if(!d||!h) return;
+  var on=isOnline(d), st=d.status||{};
+  h.innerHTML='<div class="head"><div><h2>'+esc(d.name)+'</h2><div class="chips">'+
+    '<span class="chip"><span class="dot '+(on?"on":"")+'"></span><b>'+(on?"Online":"Offline")+'</b></span>'+
+    '<span class="chip">Terakhir terlihat <b>'+esc(ago(d.last_seen))+'</b></span>'+
+    '<span class="chip">Pemakai <b>'+esc(st.tenant||"-")+'</b></span>'+
+    (st.host?'<span class="chip">Komputer <b>'+esc(st.host)+'</b></span>':'')+
+    (st.ver?'<span class="chip">Versi <b>'+esc(st.ver)+'</b></span>':'')+
+    '</div></div><div class="acts">'+
+    '<button class="btn" id="bLock">Kunci sekarang</button>'+
+    '<button class="btn ghost" id="bMsg">Kirim pesan</button>'+
+    '<button class="btn ghost" id="bRef">Segarkan</button>'+
+    '<button class="btn danger" id="bDel">Hapus perangkat</button></div></div>'+
+    (on?'':'<div class="banner">Perangkat sedang offline. Perintah dan perubahan akun diterapkan saat laptop terhubung lagi.</div>');
+  $("#bLock").onclick=async function(){
+    if(!await ask("Kunci sekarang?","Layar laptop \""+d.name+"\" akan dikunci pada sinkronisasi berikutnya (maks. sekitar 1 menit).","Kunci",true)) return;
+    try{ await api().sendCommand(d.id,"lock",{}); toast("Perintah kunci dikirim."); }catch(e){ toast(e.message); }
+  };
+  $("#bMsg").onclick=function(){
+    var m=modal('<h3>Kirim pesan ke layar</h3><p class="mut">Muncul sebagai pemberitahuan di pojok layar penyewa.</p><label>Isi pesan</label><textarea id="mTxt" maxlength="140" placeholder="contoh: Sisa sewa 10 menit lagi, silakan hubungi admin untuk perpanjang."></textarea><div class="row"><button class="btn ghost" id="mNo">Batal</button><button class="btn" id="mOk">Kirim</button></div>');
+    $("#mNo",m).onclick=closeModal;
+    $("#mOk",m).onclick=async function(){
+      var t=$("#mTxt",m).value.trim(); if(!t){ toast("Isi pesan dulu."); return; }
+      try{ await api().sendCommand(d.id,"message",{text:t}); closeModal(); toast("Pesan dikirim."); }catch(e){ toast(e.message); }
+    };
+  };
+  $("#bRef").onclick=function(){ loadDevices(false); showTab(); };
+  $("#bDel").onclick=async function(){
+    if(!await ask("Hapus perangkat?","Perangkat, akun penyewa, dan riwayatnya dihapus dari server. Laptop tidak lagi bisa disinkronkan.","Hapus",true)) return;
+    try{ await api().deleteDevice(d.id); S.sel=null; await loadDevices(true); toast("Perangkat dihapus."); }catch(e){ toast(e.message); }
+  };
+}
+async function showTab(){
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"),function(b){ b.classList.toggle("on",b.getAttribute("data-t")===S.tab); });
+  if(S.tab==="riwayat") await viewEvents(); else await viewAccounts();
+}
+
+/* ---------- akun ---------- */
+async function viewAccounts(){
+  var d=selDev(); if(!d) return;
+  $("#tabbody").innerHTML='<div class="panel"><b>Tambah atau ubah akun</b>'+
+    '<div class="grid3" style="margin-top:6px"><div><label>ID pelanggan</label><input id="aId" placeholder="dwishanty" autocomplete="off"></div>'+
+    '<div><label>Password (kosong = tidak diganti)</label><input id="aPw" placeholder="password" autocomplete="new-password"></div>'+
+    '<div><label>Sewa berakhir (kosong = tanpa batas)</label><input id="aEnd" type="datetime-local"></div>'+
+    '<div><button class="btn" id="aSave">Simpan</button></div></div>'+
+    '<div class="acts" style="margin-top:10px"><span class="mut" style="align-self:center;font-size:13px">Isi cepat:</span>'+
+    '<button class="btn ghost sm" data-add="3600000">+1 jam</button><button class="btn ghost sm" data-add="86400000">+1 hari</button>'+
+    '<button class="btn ghost sm" data-add="604800000">+7 hari</button><button class="btn ghost sm" data-add="2592000000">+30 hari</button>'+
+    '<button class="btn ghost sm" id="aInf">Tanpa batas</button></div></div>'+
+    '<div class="tablewrap"><table><thead><tr><th>ID</th><th>Berakhir</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="aBody"></tbody></table></div>';
+  Array.prototype.forEach.call(document.querySelectorAll("[data-add]"),function(b){
+    b.onclick=function(){
+      var cur=$("#aEnd").value?new Date($("#aEnd").value).getTime():0;
+      $("#aEnd").value=localInput(Math.max(Date.now(),cur)+parseInt(b.getAttribute("data-add"),10));
+    };
+  });
+  $("#aInf").onclick=function(){ $("#aEnd").value=""; };
+  $("#aSave").onclick=async function(){
+    var id=$("#aId").value.trim().toLowerCase();
+    if(!/^[a-z0-9._-]{2,32}$/.test(id)){ toast("ID: 2-32 karakter huruf, angka, titik, strip, garis bawah."); return; }
+    var end=$("#aEnd").value?new Date($("#aEnd").value).toISOString():null;
+    try{ $("#aSave").disabled=true; await api().saveAccount(d.id,id,$("#aPw").value,end); $("#aPw").value=""; toast("Akun disimpan: "+id); await reloadAccounts(); }
+    catch(e){ toast(e.message); }
+    $("#aSave").disabled=false;
+  };
+  await reloadAccounts();
+}
+async function reloadAccounts(){
+  var d=selDev(); if(!d) return;
+  try{ S.accounts=await api().listAccounts(d.id); }catch(e){ toast(e.message); S.accounts=[]; }
+  var body=$("#aBody"); if(!body) return;
+  if(!S.accounts.length){ body.innerHTML='<tr><td colspan="4" class="empty">Belum ada akun untuk perangkat ini.</td></tr>'; return; }
+  body.innerHTML=S.accounts.map(function(a){
+    var end=a.end_at?new Date(a.end_at).getTime():0, left=end-Date.now();
+    var tag=!end?'<span class="tag inf">Tanpa batas</span>':(left<=0?'<span class="tag bad">Berakhir</span>':'<span class="tag ok">Sisa '+esc(remain(left))+'</span>');
+    var t=esc(a.tenant);
+    return '<tr><td><b>'+t+'</b></td><td>'+(end?esc(fmt(end)):"-")+'</td><td>'+tag+'</td><td><div class="acts">'+
+      ['3600000|+1 jam','86400000|+1 hari','604800000|+7 hari','2592000000|+30 hari'].map(function(x){ var p=x.split("|"); return '<button class="btn ghost sm" data-ext="'+p[0]+'" data-t="'+t+'">'+p[1]+'</button>'; }).join("")+
+      '<button class="btn ghost sm" data-edit="'+t+'">Ubah</button><button class="btn danger sm" data-del="'+t+'">Hapus</button></div></td></tr>';
+  }).join("");
+  Array.prototype.forEach.call(body.querySelectorAll("[data-ext]"),function(b){
+    b.onclick=async function(){
+      var t=b.getAttribute("data-t"), a=S.accounts.filter(function(x){return x.tenant===t;})[0];
+      var cur=a&&a.end_at?new Date(a.end_at).getTime():0;
+      var base=Math.max(Date.now(),cur), nend=new Date(base+parseInt(b.getAttribute("data-ext"),10)).toISOString();
+      try{ await api().saveAccount(d.id,t,"",nend); toast("Masa sewa "+t+" diperpanjang."); await reloadAccounts(); }catch(e){ toast(e.message); }
+    };
+  });
+  Array.prototype.forEach.call(body.querySelectorAll("[data-edit]"),function(b){
+    b.onclick=function(){
+      var t=b.getAttribute("data-edit"), a=S.accounts.filter(function(x){return x.tenant===t;})[0];
+      $("#aId").value=t; $("#aEnd").value=a&&a.end_at?localInput(a.end_at):""; $("#aPw").value=""; $("#aPw").focus();
+      window.scrollTo({top:0,behavior:"smooth"});
+    };
+  });
+  Array.prototype.forEach.call(body.querySelectorAll("[data-del]"),function(b){
+    b.onclick=async function(){
+      var t=b.getAttribute("data-del");
+      if(!await ask("Hapus akun "+t+"?","Penyewa yang sedang memakai akun ini akan dikunci pada sinkronisasi berikutnya.","Hapus",true)) return;
+      try{ await api().deleteAccount(d.id,t); toast("Akun dihapus."); await reloadAccounts(); }catch(e){ toast(e.message); }
+    };
+  });
+}
+
+/* ---------- riwayat ---------- */
+var EVLABEL={login_ok:"Login berhasil",login_gagal:"Login gagal",ditolak_kedaluwarsa:"Ditolak: masa sewa habis",ditolak_jam_malam:"Ditolak: jam malam",kunci:"Layar dikunci",wifi:"Pengaturan Wi-Fi"};
+async function viewEvents(){
+  var d=selDev(); if(!d) return;
+  $("#tabbody").innerHTML='<div class="acts" style="margin-bottom:12px"><button class="btn ghost sm" id="eCsv">Ekspor CSV</button></div><div class="tablewrap"><table><thead><tr><th>Waktu</th><th>Kejadian</th><th>ID</th><th>Keterangan</th></tr></thead><tbody id="eBody"></tbody></table></div>';
+  try{ S.events=await api().listEvents(d.id); }catch(e){ toast(e.message); S.events=[]; }
+  var b=$("#eBody");
+  b.innerHTML=S.events.length?S.events.map(function(e){
+    var bad=e.event==="login_gagal"||String(e.event).indexOf("ditolak")===0;
+    return '<tr><td class="mut">'+esc(e.ts_local||fmt(e.received_at))+'</td><td style="color:'+(bad?"var(--bad)":"inherit")+'">'+esc(EVLABEL[e.event]||e.event)+'</td><td>'+esc(e.tenant||"")+'</td><td class="mut">'+esc(e.detail||"")+'</td></tr>';
+  }).join(""):'<tr><td colspan="4" class="empty">Belum ada riwayat.</td></tr>';
+  $("#eCsv").onclick=function(){
+    var csv="waktu,kejadian,id,keterangan\n"+S.events.map(function(e){ return [e.ts_local||e.received_at,e.event,e.tenant||"",(e.detail||"").replace(/,/g,";")].join(","); }).join("\n");
+    var a=document.createElement("a"); a.href="data:text/csv;charset=utf-8,"+encodeURIComponent(csv); a.download="riwayat-"+d.name.replace(/\W+/g,"_")+".csv"; document.body.appendChild(a); a.click(); a.remove();
+  };
+}
+
+/* ---------- tambah perangkat ---------- */
+function addDevice(){
+  var m=modal('<h3>Tambah perangkat</h3><p class="mut">Beri nama agar mudah dikenali.</p><label>Nama perangkat</label><input id="nName" placeholder="Laptop-04 (Acer Aspire)" autocomplete="off"><div class="row"><button class="btn ghost" id="nNo">Batal</button><button class="btn" id="nOk">Buat</button></div>');
+  $("#nNo",m).onclick=closeModal;
+  $("#nOk",m).onclick=async function(){
+    var n=$("#nName",m).value.trim(); if(!n){ toast("Isi nama perangkat."); return; }
+    try{
+      $("#nOk",m).disabled=true;
+      var r=await api().createDevice(n);
+      var code=btoa(JSON.stringify({u:S.demo?"https://contoh.supabase.co":S.cfg.url,k:S.demo?"sb_publishable_contoh":S.cfg.key,d:r.device.id,s:r.secret}));
+      var mm=modal('<h3>Perangkat dibuat</h3><p class="mut">Salin kode ini dan tempel di laptop: <b>Pengaturan Boot Screen &gt; Jarak Jauh</b>. Kode hanya tampil sekali dan bersifat rahasia.</p><div class="code" id="cCode">'+esc(code)+'</div><div class="row"><button class="btn ghost" id="cCopy">Salin kode</button><button class="btn" id="cDone">Selesai</button></div>');
+      $("#cCopy",mm).onclick=function(){
+        try{ navigator.clipboard.writeText(code).then(function(){ toast("Kode disalin."); },function(){ toast("Salin manual: pilih teks kode."); }); }
+        catch(e){ toast("Salin manual: pilih teks kode."); }
+      };
+      $("#cDone",mm).onclick=async function(){ closeModal(); S.sel=r.device.id; await loadDevices(true); };
+    }catch(e){ toast(e.message); try{ $("#nOk",m).disabled=false; }catch(x){} }
+  };
+}
+
+/* ====================== mulai ====================== */
+(function init(){
+  var c=store.get("bs_cfg"), a=store.get("bs_auth");
+  if(c){ try{ S.cfg=JSON.parse(c); }catch(e){ S.cfg=null; } }
+  if(a){ try{ S.auth=JSON.parse(a); }catch(e){ S.auth=null; } }
+  if(!S.cfg) return viewSetup();
+  if(!S.auth) return viewLogin();
+  startDash();
+})();
+})();
+</script>
+</body>
+</html>
