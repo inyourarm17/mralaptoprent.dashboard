@@ -67,6 +67,13 @@ tr:last-child td{border-bottom:0}
 textarea{width:100%;min-height:88px;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:inherit;font:inherit;outline:none;resize:vertical}
 .code{word-break:break-all;background:rgba(0,0,0,.35);border:1px dashed var(--line);border-radius:10px;padding:12px;font-family:Consolas,monospace;font-size:12.5px;max-height:130px;overflow:auto}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#22223d;border:1px solid var(--line);padding:11px 18px;border-radius:12px;z-index:90;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.chat{height:min(52vh,460px);overflow:auto;display:flex;flex-direction:column;gap:10px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.bub{max-width:78%;padding:10px 14px;border-radius:14px;word-break:break-word}
+.bub small{display:block;opacity:.7;font-size:11.5px;margin-top:4px}
+.bub.me{align-self:flex-end;background:linear-gradient(110deg,var(--a1),var(--a2) 46%,var(--a3));color:#fff;border-bottom-right-radius:4px}
+.bub.them{align-self:flex-start;background:rgba(255,255,255,.09);border-bottom-left-radius:4px}
+.send{display:flex;gap:10px;margin-top:12px}
+.badge{float:right;background:var(--a2);color:#fff;border-radius:999px;font-size:12px;font-weight:700;padding:1px 8px}
 .banner{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.4);color:#ffe08a;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}
 .mobtop{display:none}
 @media (max-width:860px){
@@ -141,7 +148,7 @@ function ask(title,text,okLabel,danger){
 }
 
 /* ====================== status aplikasi ====================== */
-var S = { cfg:null, auth:null, demo:false, devices:[], sel:null, tab:"akun", accounts:[], events:[], timer:null };
+var S = { cfg:null, auth:null, demo:false, devices:[], sel:null, tab:"akun", accounts:[], events:[], timer:null, chatTimer:null, unread:{}, lastReply:null };
 
 /* ====================== lapisan data: Supabase ====================== */
 var sb = {
@@ -196,6 +203,12 @@ var apiSupa = {
   },
   deleteAccount:function(devId,tenant){ return sb.rest("device_accounts?device_id=eq."+devId+"&tenant=eq."+encodeURIComponent(tenant),{method:"DELETE"}); },
   sendCommand:function(devId,type,payload){ return sb.rest("device_commands",{method:"POST",body:{device_id:devId,type:type,payload:payload||{}}}); },
+  listMessages:async function(id){
+    var c=await sb.rest("device_commands?device_id=eq."+id+"&type=eq.message&select=id,payload,created_at,delivered_at&order=id.desc&limit=100");
+    var r=await sb.rest("device_events?device_id=eq."+id+"&event=eq.balasan&select=id,tenant,detail,received_at&order=id.desc&limit=100");
+    return {sent:c,replies:r};
+  },
+  recentReplies:function(){ return sb.rest("device_events?event=eq.balasan&select=id,device_id,tenant,detail&order=id.desc&limit=50"); },
   listEvents:function(id){ return sb.rest("device_events?device_id=eq."+id+"&select=ts_local,event,tenant,detail,received_at&order=id.desc&limit=300"); }
 };
 
@@ -203,9 +216,9 @@ var apiSupa = {
 var demo = (function(){
   var now=Date.now(), H=3600000, D=86400000;
   var devices=[
-    {id:"d1",name:"Laptop-01 (Asus A14)",created_at:new Date(now-30*D).toISOString(),last_seen:new Date(now-20000).toISOString(),status:{tenant:"admin",host:"RENTAL-01",ver:"5.1"}},
-    {id:"d2",name:"Laptop-02 (Lenovo E41)",created_at:new Date(now-20*D).toISOString(),last_seen:new Date(now-3*H).toISOString(),status:{tenant:"",host:"RENTAL-02",ver:"5.1"}},
-    {id:"d3",name:"Laptop-03 (HP 14s)",created_at:new Date(now-9*D).toISOString(),last_seen:new Date(now-45000).toISOString(),status:{tenant:"budi.s",host:"RENTAL-03",ver:"5.1"}}
+    {id:"d1",name:"Laptop-01 (Asus A14)",created_at:new Date(now-30*D).toISOString(),last_seen:new Date(now-20000).toISOString(),status:{tenant:"admin",host:"RENTAL-01",ver:"5.2"}},
+    {id:"d2",name:"Laptop-02 (Lenovo E41)",created_at:new Date(now-20*D).toISOString(),last_seen:new Date(now-3*H).toISOString(),status:{tenant:"",host:"RENTAL-02",ver:"5.2"}},
+    {id:"d3",name:"Laptop-03 (HP 14s)",created_at:new Date(now-9*D).toISOString(),last_seen:new Date(now-45000).toISOString(),status:{tenant:"budi.s",host:"RENTAL-03",ver:"5.2"}}
   ];
   var accounts={
     d1:[{tenant:"admin",start_at:new Date(now-2*D).toISOString(),end_at:new Date(now+5*D+3*H).toISOString()},{tenant:"tamu01",start_at:new Date(now-9*D).toISOString(),end_at:new Date(now-2*H).toISOString()}],
@@ -217,6 +230,8 @@ var demo = (function(){
     d2:[["login_ok","rina","tanpa batas",5*H],["kunci","","",5*H+120000]],
     d3:[["login_ok","budi.s","sisa 1 hari",22*H],["wifi","","hubungkan RentalWiFi",22*H+90000]]
   };
+  var msgs={d1:{sent:[{id:1,payload:{text:"Sisa sewa 1 hari lagi, mau diperpanjang?"},created_at:new Date(now-12*60000).toISOString(),delivered_at:new Date(now-11*60000).toISOString()}],replies:[{id:1,tenant:"admin",detail:"Iya, tambah 2 hari ya",received_at:new Date(now-9*60000).toISOString()}]}};
+  function box(id){ return msgs[id]=msgs[id]||{sent:[],replies:[]}; }
   function ev(id){ return (events[id]||[]).map(function(e){ var t=new Date(now-e[3]); return {ts_local:fmt(t)+":00",event:e[0],tenant:e[1],detail:e[2],received_at:t.toISOString()}; }); }
   return {
     listDevices:async function(){ return JSON.parse(JSON.stringify(devices)); },
@@ -229,7 +244,9 @@ var demo = (function(){
       a.end_at=endIso;
     },
     deleteAccount:async function(id,tenant){ accounts[id]=(accounts[id]||[]).filter(function(x){return x.tenant!==tenant;}); },
-    sendCommand:async function(){ },
+    sendCommand:async function(id,type,payload){ if(type==="message") box(id).sent.push({id:Date.now(),payload:payload,created_at:new Date().toISOString(),delivered_at:null}); },
+    listMessages:async function(id){ return JSON.parse(JSON.stringify(box(id))); },
+    recentReplies:async function(){ var out=[]; Object.keys(msgs).forEach(function(k){ msgs[k].replies.forEach(function(r){ out.push({id:r.id,device_id:k,tenant:r.tenant,detail:r.detail}); }); }); return out; },
     listEvents:async function(id){ return ev(id); }
   };
 })();
@@ -281,10 +298,12 @@ async function startDash(){
    '<button class="btn ghost sm" id="bOut">Keluar</button></div></aside>'+
    '<main class="main" id="main"></main></div>';
   $("#bAdd").onclick=addDevice;
-  $("#bOut").onclick=function(){ clearInterval(S.timer); store.del("bs_auth"); S.auth=null; S.demo=false; if(S.cfg) viewLogin(); else viewSetup(); };
+  $("#bOut").onclick=function(){ clearInterval(S.timer); clearInterval(S.chatTimer); store.del("bs_auth"); S.auth=null; S.demo=false; if(S.cfg) viewLogin(); else viewSetup(); };
   await loadDevices(true);
   clearInterval(S.timer);
   S.timer=setInterval(function(){ loadDevices(false); },20000);
+  clearInterval(S.chatTimer); S.lastReply=null; S.unread={};
+  S.chatTimer=setInterval(pollReplies,5000); pollReplies();
 }
 
 async function loadDevices(first){
@@ -299,7 +318,8 @@ function renderList(){
   if(!S.devices.length){ el.innerHTML='<div class="empty">Belum ada perangkat.<br>Klik "Tambah perangkat".</div>'; return; }
   el.innerHTML=S.devices.map(function(d){
     var on=isOnline(d), t=(d.status&&d.status.tenant)||"";
-    return '<div class="dev '+(d.id===S.sel?"sel":"")+'" data-id="'+esc(d.id)+'"><b>'+esc(d.name)+'</b>'+
+    var n=S.unread[d.id]||0;
+    return '<div class="dev '+(d.id===S.sel?"sel":"")+'" data-id="'+esc(d.id)+'">'+(n?'<span class="badge">'+n+'</span>':"")+'<b>'+esc(d.name)+'</b>'+
       '<span class="mut" style="font-size:13px"><span class="dot '+(on?"on":"")+'"></span>'+(on?"Online":"Offline")+' &middot; '+esc(on?(t?("dipakai "+t):"terkunci"):ago(d.last_seen))+'</span></div>';
   }).join("");
   Array.prototype.forEach.call(el.querySelectorAll(".dev"),function(n){ n.onclick=function(){ openDevice(n.getAttribute("data-id")); }; });
@@ -307,7 +327,7 @@ function renderList(){
 async function openDevice(id){
   S.sel=id; renderList();
   if(!id){ $("#main").innerHTML='<div class="empty" style="margin-top:80px"><h2 style="margin-bottom:8px">Selamat datang</h2>Tambahkan laptop pertama Anda lewat tombol di kiri.</div>'; return; }
-  $("#main").innerHTML='<div id="head"></div><div class="tabs"><button class="tab" data-t="akun">Akun Penyewa</button><button class="tab" data-t="riwayat">Riwayat</button></div><div id="tabbody"></div>';
+  $("#main").innerHTML='<div id="head"></div><div class="tabs"><button class="tab" data-t="akun">Akun Penyewa</button><button class="tab" data-t="pesan">Pesan</button><button class="tab" data-t="riwayat">Riwayat</button></div><div id="tabbody"></div>';
   Array.prototype.forEach.call(document.querySelectorAll(".tab"),function(b){ b.onclick=function(){ S.tab=b.getAttribute("data-t"); showTab(); }; });
   renderHead(); await showTab();
 }
@@ -330,14 +350,7 @@ function renderHead(){
     if(!await ask("Kunci sekarang?","Layar laptop \""+d.name+"\" akan dikunci pada sinkronisasi berikutnya (maks. sekitar 1 menit).","Kunci",true)) return;
     try{ await api().sendCommand(d.id,"lock",{}); toast("Perintah kunci dikirim."); }catch(e){ toast(e.message); }
   };
-  $("#bMsg").onclick=function(){
-    var m=modal('<h3>Kirim pesan ke layar</h3><p class="mut">Muncul sebagai pemberitahuan di pojok layar penyewa.</p><label>Isi pesan</label><textarea id="mTxt" maxlength="140" placeholder="contoh: Sisa sewa 10 menit lagi, silakan hubungi admin untuk perpanjang."></textarea><div class="row"><button class="btn ghost" id="mNo">Batal</button><button class="btn" id="mOk">Kirim</button></div>');
-    $("#mNo",m).onclick=closeModal;
-    $("#mOk",m).onclick=async function(){
-      var t=$("#mTxt",m).value.trim(); if(!t){ toast("Isi pesan dulu."); return; }
-      try{ await api().sendCommand(d.id,"message",{text:t}); closeModal(); toast("Pesan dikirim."); }catch(e){ toast(e.message); }
-    };
-  };
+  $("#bMsg").onclick=async function(){ S.tab="pesan"; await showTab(); var c=$("#cTxt"); if(c) c.focus(); };
   $("#bRef").onclick=function(){ loadDevices(false); showTab(); };
   $("#bDel").onclick=async function(){
     if(!await ask("Hapus perangkat?","Perangkat, akun penyewa, dan riwayatnya dihapus dari server. Laptop tidak lagi bisa disinkronkan.","Hapus",true)) return;
@@ -346,7 +359,50 @@ function renderHead(){
 }
 async function showTab(){
   Array.prototype.forEach.call(document.querySelectorAll(".tab"),function(b){ b.classList.toggle("on",b.getAttribute("data-t")===S.tab); });
-  if(S.tab==="riwayat") await viewEvents(); else await viewAccounts();
+  if(S.tab==="riwayat") await viewEvents(); else if(S.tab==="pesan") await viewChat(); else await viewAccounts();
+}
+
+/* ---------- pesan ---------- */
+function readMap(){ try{ return JSON.parse(store.get("bs_read")||"{}")||{}; }catch(e){ return {}; } }
+function markRead(devId,maxId){ var m=readMap(); if(!maxId||(m[devId]||0)>=maxId) return; m[devId]=maxId; store.set("bs_read",JSON.stringify(m)); }
+async function pollReplies(){
+  var list; try{ list=await api().recentReplies(); }catch(e){ return; }
+  var read=readMap(), unread={}, top=0;
+  list.forEach(function(r){ top=Math.max(top,r.id); if(r.id>(read[r.device_id]||0)) unread[r.device_id]=(unread[r.device_id]||0)+1; });
+  if(S.lastReply!==null){
+    list.filter(function(r){return r.id>S.lastReply;}).slice(0,1).forEach(function(r){
+      var d=S.devices.filter(function(x){return x.id===r.device_id;})[0];
+      toast("Balasan dari "+(d?d.name:"perangkat")+": "+String(r.detail||"").slice(0,80));
+    });
+  }
+  S.lastReply=Math.max(S.lastReply||0,top); S.unread=unread;
+  if(S.tab==="pesan"&&S.sel&&$("#chat")) await reloadChat();
+  renderList();
+}
+async function viewChat(){
+  var d=selDev(); if(!d) return;
+  $("#tabbody").innerHTML='<div class="chat" id="chat"></div><div class="send"><input id="cTxt" maxlength="140" placeholder="Tulis pesan untuk penyewa..." autocomplete="off"><button class="btn" id="cSend">Kirim</button></div><p class="mut" style="font-size:13px;margin-top:8px">Pesan sampai dalam sekitar 20 detik saat laptop online. Balasan penyewa muncul di sini.</p>';
+  var send=async function(){
+    var t=$("#cTxt").value.trim(); if(!t) return;
+    try{ $("#cSend").disabled=true; await api().sendCommand(d.id,"message",{text:t}); $("#cTxt").value=""; await reloadChat(); }
+    catch(e){ toast(e.message); }
+    var b=$("#cSend"); if(b) b.disabled=false;
+  };
+  $("#cSend").onclick=send; $("#cTxt").onkeydown=function(e){ if(e.key==="Enter") send(); };
+  await reloadChat();
+}
+async function reloadChat(){
+  var d=selDev(); if(!d||!$("#chat")) return;
+  var m; try{ m=await api().listMessages(d.id); }catch(e){ toast(e.message); return; }
+  var el=$("#chat"); if(!el||S.sel!==d.id) return;
+  var items=m.sent.map(function(x){ return {me:true,t:x.created_at,text:(x.payload&&x.payload.text)||"",info:x.delivered_at?"diterima laptop":"menunggu laptop"}; })
+    .concat(m.replies.map(function(x){ return {me:false,t:x.received_at,text:String(x.detail||"").replace(/\u201a/g,","),info:x.tenant||"penyewa"}; }))
+    .sort(function(a,b){ return new Date(a.t)-new Date(b.t); });
+  var atEnd=el.scrollHeight-el.scrollTop-el.clientHeight<60||!el.childElementCount;
+  el.innerHTML=items.length?items.map(function(i){ return '<div class="bub '+(i.me?"me":"them")+'">'+esc(i.text)+'<small>'+esc(fmt(i.t))+" &middot; "+esc(i.info)+'</small></div>'; }).join(""):'<div class="empty">Belum ada pesan.</div>';
+  if(atEnd) el.scrollTop=el.scrollHeight;
+  var max=m.replies.reduce(function(a,r){return Math.max(a,r.id);},0);
+  markRead(d.id,max); if(S.unread[d.id]){ S.unread[d.id]=0; renderList(); }
 }
 
 /* ---------- akun ---------- */
@@ -417,7 +473,7 @@ async function reloadAccounts(){
 }
 
 /* ---------- riwayat ---------- */
-var EVLABEL={login_ok:"Login berhasil",login_gagal:"Login gagal",ditolak_kedaluwarsa:"Ditolak: masa sewa habis",ditolak_jam_malam:"Ditolak: jam malam",kunci:"Layar dikunci",wifi:"Pengaturan Wi-Fi"};
+var EVLABEL={login_ok:"Login berhasil",login_gagal:"Login gagal",ditolak_kedaluwarsa:"Ditolak: masa sewa habis",ditolak_jam_malam:"Ditolak: jam malam",kunci:"Layar dikunci",wifi:"Pengaturan Wi-Fi",balasan:"Balasan penyewa",matikan:"Laptop dimatikan",mulai_ulang:"Laptop dimulai ulang"};
 async function viewEvents(){
   var d=selDev(); if(!d) return;
   $("#tabbody").innerHTML='<div class="acts" style="margin-bottom:12px"><button class="btn ghost sm" id="eCsv">Ekspor CSV</button></div><div class="tablewrap"><table><thead><tr><th>Waktu</th><th>Kejadian</th><th>ID</th><th>Keterangan</th></tr></thead><tbody id="eBody"></tbody></table></div>';
