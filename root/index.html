@@ -208,6 +208,11 @@ var apiSupa = {
     var r=await sb.rest("device_events?device_id=eq."+id+"&event=eq.balasan&select=id,tenant,detail,received_at&order=id.desc&limit=100");
     return {sent:c,replies:r};
   },
+  deleteMessages:async function(id){
+    await sb.rest("device_commands?device_id=eq."+id+"&type=eq.message",{method:"DELETE"});
+    await sb.rest("device_events?device_id=eq."+id+"&event=eq.balasan",{method:"DELETE"});
+  },
+  deleteEvents:function(id){ return sb.rest("device_events?device_id=eq."+id+"&event=neq.balasan",{method:"DELETE"}); },
   recentReplies:function(){ return sb.rest("device_events?event=eq.balasan&select=id,device_id,tenant,detail&order=id.desc&limit=50"); },
   listEvents:function(id){ return sb.rest("device_events?device_id=eq."+id+"&select=ts_local,event,tenant,detail,received_at&order=id.desc&limit=300"); }
 };
@@ -216,9 +221,9 @@ var apiSupa = {
 var demo = (function(){
   var now=Date.now(), H=3600000, D=86400000;
   var devices=[
-    {id:"d1",name:"Laptop-01 (Asus A14)",created_at:new Date(now-30*D).toISOString(),last_seen:new Date(now-20000).toISOString(),status:{tenant:"admin",host:"RENTAL-01",ver:"5.2"}},
-    {id:"d2",name:"Laptop-02 (Lenovo E41)",created_at:new Date(now-20*D).toISOString(),last_seen:new Date(now-3*H).toISOString(),status:{tenant:"",host:"RENTAL-02",ver:"5.2"}},
-    {id:"d3",name:"Laptop-03 (HP 14s)",created_at:new Date(now-9*D).toISOString(),last_seen:new Date(now-45000).toISOString(),status:{tenant:"budi.s",host:"RENTAL-03",ver:"5.2"}}
+    {id:"d1",name:"Laptop-01 (Asus A14)",created_at:new Date(now-30*D).toISOString(),last_seen:new Date(now-20000).toISOString(),status:{tenant:"admin",host:"RENTAL-01",ver:"5.3"}},
+    {id:"d2",name:"Laptop-02 (Lenovo E41)",created_at:new Date(now-20*D).toISOString(),last_seen:new Date(now-3*H).toISOString(),status:{tenant:"",host:"RENTAL-02",ver:"5.3"}},
+    {id:"d3",name:"Laptop-03 (HP 14s)",created_at:new Date(now-9*D).toISOString(),last_seen:new Date(now-45000).toISOString(),status:{tenant:"budi.s",host:"RENTAL-03",ver:"5.3"}}
   ];
   var accounts={
     d1:[{tenant:"admin",start_at:new Date(now-2*D).toISOString(),end_at:new Date(now+5*D+3*H).toISOString()},{tenant:"tamu01",start_at:new Date(now-9*D).toISOString(),end_at:new Date(now-2*H).toISOString()}],
@@ -246,6 +251,8 @@ var demo = (function(){
     deleteAccount:async function(id,tenant){ accounts[id]=(accounts[id]||[]).filter(function(x){return x.tenant!==tenant;}); },
     sendCommand:async function(id,type,payload){ if(type==="message") box(id).sent.push({id:Date.now(),payload:payload,created_at:new Date().toISOString(),delivered_at:null}); },
     listMessages:async function(id){ return JSON.parse(JSON.stringify(box(id))); },
+    deleteMessages:async function(id){ msgs[id]={sent:[],replies:[]}; },
+    deleteEvents:async function(id){ events[id]=[]; },
     recentReplies:async function(){ var out=[]; Object.keys(msgs).forEach(function(k){ msgs[k].replies.forEach(function(r){ out.push({id:r.id,device_id:k,tenant:r.tenant,detail:r.detail}); }); }); return out; },
     listEvents:async function(id){ return ev(id); }
   };
@@ -362,6 +369,9 @@ async function showTab(){
   if(S.tab==="riwayat") await viewEvents(); else if(S.tab==="pesan") await viewChat(); else await viewAccounts();
 }
 
+function downloadText(name,text){
+  var a=document.createElement("a"); a.href="data:text/plain;charset=utf-8,"+encodeURIComponent(text); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+}
 /* ---------- pesan ---------- */
 function readMap(){ try{ return JSON.parse(store.get("bs_read")||"{}")||{}; }catch(e){ return {}; } }
 function markRead(devId,maxId){ var m=readMap(); if(!maxId||(m[devId]||0)>=maxId) return; m[devId]=maxId; store.set("bs_read",JSON.stringify(m)); }
@@ -381,12 +391,26 @@ async function pollReplies(){
 }
 async function viewChat(){
   var d=selDev(); if(!d) return;
-  $("#tabbody").innerHTML='<div class="chat" id="chat"></div><div class="send"><input id="cTxt" maxlength="140" placeholder="Tulis pesan untuk penyewa..." autocomplete="off"><button class="btn" id="cSend">Kirim</button></div><p class="mut" style="font-size:13px;margin-top:8px">Pesan sampai dalam sekitar 20 detik saat laptop online. Balasan penyewa muncul di sini.</p>';
+  $("#tabbody").innerHTML='<div class="acts" style="margin-bottom:10px;justify-content:flex-end"><button class="btn ghost sm" id="cSave">Simpan percakapan</button><button class="btn danger sm" id="cDel">Hapus percakapan</button></div><div class="chat" id="chat"></div><div class="send"><input id="cTxt" maxlength="140" placeholder="Tulis pesan untuk penyewa..." autocomplete="off"><button class="btn" id="cSend">Kirim</button></div><p class="mut" style="font-size:13px;margin-top:8px">Pesan sampai dalam sekitar 20 detik saat laptop online. Balasan penyewa muncul di sini.</p>';
   var send=async function(){
     var t=$("#cTxt").value.trim(); if(!t) return;
     try{ $("#cSend").disabled=true; await api().sendCommand(d.id,"message",{text:t}); $("#cTxt").value=""; await reloadChat(); }
     catch(e){ toast(e.message); }
     var b=$("#cSend"); if(b) b.disabled=false;
+  };
+  $("#cSave").onclick=async function(){
+    try{
+      var m=await api().listMessages(d.id);
+      var rows=m.sent.map(function(x){return [x.created_at,"pemilik",(x.payload&&x.payload.text)||""];})
+        .concat(m.replies.map(function(x){return [x.received_at,x.tenant||"penyewa",String(x.detail||"").replace(/\u201a/g,",")];}))
+        .sort(function(a,b){return new Date(a[0])-new Date(b[0]);});
+      if(!rows.length){ toast("Belum ada pesan."); return; }
+      downloadText("pesan-"+d.name.replace(/\W+/g,"_")+".txt",rows.map(function(r){return "["+fmt(r[0])+"] "+r[1]+": "+r[2];}).join("\r\n"));
+    }catch(e){ toast(e.message); }
+  };
+  $("#cDel").onclick=async function(){
+    if(!await ask("Hapus percakapan?","Semua pesan dan balasan untuk "+d.name+" dihapus permanen. Simpan dulu jika masih diperlukan.","Hapus",true)) return;
+    try{ await api().deleteMessages(d.id); toast("Percakapan dihapus."); await reloadChat(); }catch(e){ toast(e.message); }
   };
   $("#cSend").onclick=send; $("#cTxt").onkeydown=function(e){ if(e.key==="Enter") send(); };
   await reloadChat();
@@ -476,13 +500,17 @@ async function reloadAccounts(){
 var EVLABEL={login_ok:"Login berhasil",login_gagal:"Login gagal",ditolak_kedaluwarsa:"Ditolak: masa sewa habis",ditolak_jam_malam:"Ditolak: jam malam",kunci:"Layar dikunci",wifi:"Pengaturan Wi-Fi",balasan:"Balasan penyewa",matikan:"Laptop dimatikan",mulai_ulang:"Laptop dimulai ulang"};
 async function viewEvents(){
   var d=selDev(); if(!d) return;
-  $("#tabbody").innerHTML='<div class="acts" style="margin-bottom:12px"><button class="btn ghost sm" id="eCsv">Ekspor CSV</button></div><div class="tablewrap"><table><thead><tr><th>Waktu</th><th>Kejadian</th><th>ID</th><th>Keterangan</th></tr></thead><tbody id="eBody"></tbody></table></div>';
+  $("#tabbody").innerHTML='<div class="acts" style="margin-bottom:12px"><button class="btn ghost sm" id="eCsv">Simpan CSV</button><button class="btn danger sm" id="eDel">Hapus riwayat</button></div><div class="tablewrap"><table><thead><tr><th>Waktu</th><th>Kejadian</th><th>ID</th><th>Keterangan</th></tr></thead><tbody id="eBody"></tbody></table></div>';
   try{ S.events=await api().listEvents(d.id); }catch(e){ toast(e.message); S.events=[]; }
   var b=$("#eBody");
   b.innerHTML=S.events.length?S.events.map(function(e){
     var bad=e.event==="login_gagal"||String(e.event).indexOf("ditolak")===0;
     return '<tr><td class="mut">'+esc(e.ts_local||fmt(e.received_at))+'</td><td style="color:'+(bad?"var(--bad)":"inherit")+'">'+esc(EVLABEL[e.event]||e.event)+'</td><td>'+esc(e.tenant||"")+'</td><td class="mut">'+esc(e.detail||"")+'</td></tr>';
   }).join(""):'<tr><td colspan="4" class="empty">Belum ada riwayat.</td></tr>';
+  $("#eDel").onclick=async function(){
+    if(!await ask("Hapus riwayat?","Riwayat "+d.name+" di server dihapus permanen (percakapan tidak ikut).","Hapus",true)) return;
+    try{ await api().deleteEvents(d.id); toast("Riwayat dihapus."); await viewEvents(); }catch(e){ toast(e.message); }
+  };
   $("#eCsv").onclick=function(){
     var csv="waktu,kejadian,id,keterangan\n"+S.events.map(function(e){ return [e.ts_local||e.received_at,e.event,e.tenant||"",(e.detail||"").replace(/,/g,";")].join(","); }).join("\n");
     var a=document.createElement("a"); a.href="data:text/csv;charset=utf-8,"+encodeURIComponent(csv); a.download="riwayat-"+d.name.replace(/\W+/g,"_")+".csv"; document.body.appendChild(a); a.click(); a.remove();
